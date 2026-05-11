@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Web Task Annotation UI</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --panel: #fffaf1;
+      --panel-strong: #fffdf8;
+      --line: #d8cab6;
+      --text: #1f2933;
+      --muted: #667085;
+      --accent: #9a3412;
+      --accent-soft: rgba(154, 52, 18, 0.11);
+      --good: #166534;
+      --good-soft: rgba(22, 101, 52, 0.12);
+      --warn: #92400e;
+      --warn-soft: rgba(146, 64, 14, 0.12);
+      --bad: #b42318;
+      --bad-soft: rgba(180, 35, 24, 0.12);
+      --shadow: 0 18px 48px rgba(79, 57, 30, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", serif;
+      background:
+        radial-gradient(circle at top left, rgba(154, 52, 18, 0.10), transparent 30%),
+        radial-gradient(circle at bottom right, rgba(22, 101, 52, 0.08), transparent 28%),
+        var(--bg);
+    }
+
+    button, input, select, textarea { font: inherit; color: inherit; }
+    input[type="checkbox"] { width: auto; }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 390px 1fr;
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--line);
+      background: rgba(255, 253, 248, 0.90);
+      backdrop-filter: blur(10px);
+      padding: 18px;
+      overflow: auto;
+    }
+
+    .main {
+      padding: 22px;
+      overflow: auto;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle, .helper, .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .subtitle { margin-top: 8px; }
+
+    .panel, .task-card, .stat {
+      border: 1px solid var(--line);
+      background: rgba(255, 250, 241, 0.94);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 18px; }
+    .panel + .panel { margin-top: 16px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .stat { padding: 12px; }
+    .stat-label {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .stat-value {
+      margin-top: 4px;
+      font-size: 23px;
+      font-weight: 800;
+    }
+
+    .filters, .pager, .toolbar, .field, .check-row, .meta, .task-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .filters { margin-top: 16px; }
+    .pager, .toolbar, .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel-strong);
+      padding: 10px 12px;
+    }
+
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    label {
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .button {
+      width: auto;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel-strong);
+      padding: 9px 14px;
+      cursor: pointer;
+    }
+    .button:hover { border-color: rgba(154, 52, 18, 0.40); }
+    .button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .task-list { margin-top: 14px; }
+
+    .task-card {
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease;
+    }
+    .task-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(154, 52, 18, 0.40);
+    }
+    .task-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 18px 36px rgba(154, 52, 18, 0.16);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 4px 9px;
+      background: rgba(71, 84, 103, 0.08);
+      color: #344054;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pill.done { background: var(--good-soft); color: var(--good); }
+    .pill.draft { background: var(--warn-soft); color: var(--warn); }
+    .pill.todo { background: rgba(71, 84, 103, 0.10); color: #475467; }
+    .pill.revised { background: var(--accent-soft); color: var(--accent); }
+    .pill.ua { background: var(--bad-soft); color: var(--bad); }
+
+    .main-title {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 20px;
+      line-height: 1.2;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(360px, 0.75fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .readonly {
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.56);
+      padding: 12px;
+      line-height: 1.62;
+    }
+
+    .mono {
+      font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      line-height: 1.5;
+    }
+
+    .save-state { font-size: 14px; color: var(--muted); }
+    .save-state.saving { color: var(--warn); }
+    .save-state.saved { color: var(--good); }
+    .save-state.error { color: var(--bad); }
+
+    .link { color: var(--accent); text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+
+    .field { margin-top: 14px; }
+    .field:first-child { margin-top: 0; }
+
+    @media (max-width: 1150px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); max-height: 50vh; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h1 class="title">任务标注接口</h1>
+      <div class="subtitle">标注会实时写入本机包内 <code>annotations/</code> 目录。</div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Total</div><div class="stat-value" id="totalCount">-</div></div>
+        <div class="stat"><div class="stat-label">Filtered</div><div class="stat-value" id="filteredCount">-</div></div>
+        <div class="stat"><div class="stat-label">Todo</div><div class="stat-value" id="todoCount">-</div></div>
+        <div class="stat"><div class="stat-label">Draft</div><div class="stat-value" id="draftCount">-</div></div>
+        <div class="stat"><div class="stat-label">Done</div><div class="stat-value" id="doneCount">-</div></div>
+      </div>
+
+      <div class="filters">
+        <select id="datasetFilter">
+          <option value="all">全部数据集</option>
+        </select>
+        <input id="queryInput" type="search" placeholder="模糊搜索 task_id / question / web / domain" />
+        <div class="toolbar">
+          <input id="jumpTaskInput" type="text" placeholder="输入 Task ID 直接跳转" style="flex: 1 1 210px;" />
+          <button class="button" id="jumpTaskBtn">跳转</button>
+        </div>
+        <select id="statusFilter">
+          <option value="all">全部状态</option>
+          <option value="todo">未开始</option>
+          <option value="draft">草稿</option>
+          <option value="done">已完成</option>
+        </select>
+        <select id="pageSizeSelect">
+          <option value="10">每页 10 条</option>
+          <option value="20" selected>每页 20 条</option>
+          <option value="50">每页 50 条</option>
+          <option value="100">每页 100 条</option>
+        </select>
+      </div>
+
+      <div class="pager" style="margin-top: 14px;">
+        <button class="button" id="prevPageBtn">上一页</button>
+        <div class="helper" id="pageInfo">-</div>
+        <input id="pageJumpInput" type="number" min="1" step="1" placeholder="页码" style="width: 86px;" />
+        <button class="button" id="pageJumpBtn">跳页</button>
+        <button class="button" id="nextPageBtn">下一页</button>
+      </div>
+
+      <div class="task-list" id="taskList"></div>
+    </aside>
+
+    <main class="main">
+      <section class="panel">
+        <div class="toolbar">
+          <div style="flex: 1 1 420px;">
+            <h2 class="main-title" id="taskTitle">请选择任务</h2>
+            <div class="meta" id="taskMeta" style="margin-top: 10px;"></div>
+          </div>
+          <div class="pager">
+            <button class="button" id="prevTaskBtn">上一题</button>
+            <button class="button" id="nextTaskBtn">下一题</button>
+          </div>
+        </div>
+        <div class="toolbar" style="margin-top: 12px;">
+          <div class="save-state" id="saveState">等待加载</div>
+          <div class="helper" id="pathInfo"></div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <div>
+          <section class="panel">
+            <h3 class="section-title">原始任务</h3>
+            <div class="readonly" id="originalTaskBlock">-</div>
+          </section>
+
+          <section class="panel">
+            <h3 class="section-title">任务时效性改写</h3>
+            <label class="check-row">
+              <input id="revisionEnabledInput" type="checkbox" />
+              <span>原任务过时或不可直接标注，需要改写任务</span>
+            </label>
+            <div class="field" id="revisionFields">
+              <label for="revisedQuestionInput">改写后的任务</label>
+              <textarea id="revisedQuestionInput" placeholder="填写改写后的任务描述。"></textarea>
+              <label for="revisedWebInput">改写后的目标网址</label>
+              <input id="revisedWebInput" type="text" placeholder="可选：如果目标网站或页面需要调整，填写新 URL。" />
+              <label for="revisedDomainInput">改写后的 domain</label>
+              <input id="revisedDomainInput" type="text" placeholder="可选。" />
+              <label for="revisionReasonInput">改写原因</label>
+              <textarea id="revisionReasonInput" placeholder="说明原任务哪里过时，以及为什么这样改写。"></textarea>
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <section class="panel">
+            <h3 class="section-title">评测标注</h3>
+            <div class="field">
+              <label for="answerTypeSelect">答案侧类型</label>
+              <select id="answerTypeSelect">
+                <option value="">不选择答案侧类型</option>
+                <option value="static_answer">1. 静态标准答案</option>
+                <option value="target_urls">2. 目标 URL</option>
+                <option value="defer_framework">3. 轨迹证据核验</option>
+                <option value="UA">UA. 无法标注</option>
+              </select>
+              <div class="helper">1/2/3 只能选一种：能用 1 不用 2，能用 2 不用 3。纯操作题不选答案侧，只勾选 Type 4。</div>
+            </div>
+
+            <div class="field" id="pageStateToggleField">
+              <label class="check-row">
+                <input id="pageStateToggle" type="checkbox" />
+                <span>4. 页面状态验证</span>
+              </label>
+              <div class="helper">用于纯操作题，或最终答案不能证明页面状态已经达成的题。</div>
+            </div>
+
+            <div class="field" id="answerFactsField">
+              <label for="answerFactsInput">Answer Facts</label>
+              <textarea id="answerFactsInput" placeholder="一行一个稳定标准事实或标准答案。"></textarea>
+            </div>
+
+            <div class="field" id="urlsField">
+              <label for="urlsInput">Target URLs</label>
+              <textarea id="urlsInput" placeholder="一行一个可验证答案的 URL。"></textarea>
+            </div>
+
+            <div class="field" id="answerPointsField">
+              <label for="answerPointsInput">Answer Points</label>
+              <textarea id="answerPointsInput" placeholder="一行一个最终答案需要满足的真实性/正确性要点。"></textarea>
+            </div>
+
+            <div class="field" id="pageStatesField">
+              <label for="finalPageStatesInput">Final Page States</label>
+              <textarea id="finalPageStatesInput" placeholder="一行一个最终页面必须呈现的状态。"></textarea>
+              <label for="intermediatePageStatesInput">Intermediate Page States</label>
+              <textarea id="intermediatePageStatesInput" placeholder="一行一个过程中必须打开过或呈现过的页面状态。"></textarea>
+            </div>
+
+            <div class="field" id="uaReasonField">
+              <label for="uaReasonInput">UA Reason</label>
+              <textarea id="uaReasonInput" placeholder="说明为什么任务失效、不可访问或无法公平标注。"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="notesInput">Notes</label>
+              <textarea id="notesInput" placeholder="可选：任选其一、满足其中几条、允许等价表达、数量要求等。"></textarea>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3 class="section-title">保存预览</h3>
+            <div class="readonly mono" id="jsonPreview">-</div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      page: 1,
+      pageSize: 20,
+      status: 'all',
+      dataset: 'all',
+      query: '',
+      index: null,
+      selectedTaskId: '',
+      currentTask: null,
+      saveTimer: null,
+      lastSerialized: '',
+      isSaving: false,
+      pendingSave: false,
+    };
+
+    const els = {
+      totalCount: document.getElementById('totalCount'),
+      filteredCount: document.getElementById('filteredCount'),
+      todoCount: document.getElementById('todoCount'),
+      draftCount: document.getElementById('draftCount'),
+      doneCount: document.getElementById('doneCount'),
+      datasetFilter: document.getElementById('datasetFilter'),
+      queryInput: document.getElementById('queryInput'),
+      jumpTaskInput: document.getElementById('jumpTaskInput'),
+      jumpTaskBtn: document.getElementById('jumpTaskBtn'),
+      statusFilter: document.getElementById('statusFilter'),
+      pageSizeSelect: document.getElementById('pageSizeSelect'),
+      prevPageBtn: document.getElementById('prevPageBtn'),
+      nextPageBtn: document.getElementById('nextPageBtn'),
+      pageJumpInput: document.getElementById('pageJumpInput'),
+      pageJumpBtn: document.getElementById('pageJumpBtn'),
+      pageInfo: document.getElementById('pageInfo'),
+      taskList: document.getElementById('taskList'),
+      taskTitle: document.getElementById('taskTitle'),
+      taskMeta: document.getElementById('taskMeta'),
+      pathInfo: document.getElementById('pathInfo'),
+      saveState: document.getElementById('saveState'),
+      originalTaskBlock: document.getElementById('originalTaskBlock'),
+      revisionEnabledInput: document.getElementById('revisionEnabledInput'),
+      revisionFields: document.getElementById('revisionFields'),
+      revisedQuestionInput: document.getElementById('revisedQuestionInput'),
+      revisedWebInput: document.getElementById('revisedWebInput'),
+      revisedDomainInput: document.getElementById('revisedDomainInput'),
+      revisionReasonInput: document.getElementById('revisionReasonInput'),
+      answerTypeSelect: document.getElementById('answerTypeSelect'),
+      pageStateToggleField: document.getElementById('pageStateToggleField'),
+      pageStateToggle: document.getElementById('pageStateToggle'),
+      answerFactsField: document.getElementById('answerFactsField'),
+      answerFactsInput: document.getElementById('answerFactsInput'),
+      urlsField: document.getElementById('urlsField'),
+      urlsInput: document.getElementById('urlsInput'),
+      answerPointsField: document.getElementById('answerPointsField'),
+      answerPointsInput: document.getElementById('answerPointsInput'),
+      pageStatesField: document.getElementById('pageStatesField'),
+      finalPageStatesInput: document.getElementById('finalPageStatesInput'),
+      intermediatePageStatesInput: document.getElementById('intermediatePageStatesInput'),
+      uaReasonField: document.getElementById('uaReasonField'),
+      uaReasonInput: document.getElementById('uaReasonInput'),
+      notesInput: document.getElementById('notesInput'),
+      jsonPreview: document.getElementById('jsonPreview'),
+      prevTaskBtn: document.getElementById('prevTaskBtn'),
+      nextTaskBtn: document.getElementById('nextTaskBtn'),
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function parseLines(value) {
+      return String(value || '').split('\n').map((line) => line.trim()).filter(Boolean);
+    }
+
+    function linesText(items) {
+      return Array.isArray(items) ? items.join('\n') : '';
+    }
+
+    function pageStatesText(pageStates, timing) {
+      return (Array.isArray(pageStates) ? pageStates : [])
+        .filter((item) => item && item.timing === timing)
+        .map((item) => item.state || '')
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    function statusLabel(status) {
+      if (status === 'done') return '已完成';
+      if (status === 'draft') return '草稿';
+      return '未开始';
+    }
+
+    function setSaveState(text, className = '') {
+      els.saveState.textContent = text;
+      els.saveState.className = `save-state ${className}`.trim();
+    }
+
+    function annotationLabel(types) {
+      const labels = {
+        static_answer: '1 静态答案',
+        target_urls: '2 URL',
+        defer_framework: '3 轨迹证据',
+        operation_key_points: '4 页面状态',
+        UA: 'UA',
+      };
+      return (types || []).map((item) => labels[item] || item).join(' + ');
+    }
+
+    function currentPayload() {
+      const answerType = els.answerTypeSelect.value || '';
+      let annotationTypes = [];
+      if (answerType === 'UA') {
+        annotationTypes = ['UA'];
+      } else {
+        if (answerType) annotationTypes.push(answerType);
+        if (els.pageStateToggle.checked) annotationTypes.push('operation_key_points');
+      }
+      const pageStates = [];
+      parseLines(els.finalPageStatesInput.value).forEach((state) => pageStates.push({ timing: 'final', state }));
+      parseLines(els.intermediatePageStatesInput.value).forEach((state) => pageStates.push({ timing: 'intermediate', state }));
+      return {
+        task_id: state.selectedTaskId,
+        annotation_types: annotationTypes,
+        answer_facts: parseLines(els.answerFactsInput.value),
+        urls: parseLines(els.urlsInput.value),
+        answer_points: parseLines(els.answerPointsInput.value),
+        page_states: answerType === 'UA' ? [] : pageStates,
+        notes: els.notesInput.value.trim(),
+        reason: els.uaReasonInput.value.trim(),
+        task_revision: {
+          enabled: els.revisionEnabledInput.checked,
+          question: els.revisedQuestionInput.value.trim(),
+          web: els.revisedWebInput.value.trim(),
+          domain: els.revisedDomainInput.value.trim(),
+          reason: els.revisionReasonInput.value.trim(),
+        },
+      };
+    }
+
+    function refreshFields() {
+      const answerType = els.answerTypeSelect.value || '';
+      const isUA = answerType === 'UA';
+      if (isUA) {
+        els.pageStateToggle.checked = false;
+      }
+      els.pageStateToggleField.style.display = isUA ? 'none' : '';
+      els.answerFactsField.style.display = answerType === 'static_answer' ? '' : 'none';
+      els.urlsField.style.display = answerType === 'target_urls' ? '' : 'none';
+      els.answerPointsField.style.display = answerType === 'defer_framework' ? '' : 'none';
+      els.pageStatesField.style.display = !isUA && els.pageStateToggle.checked ? '' : 'none';
+      els.uaReasonField.style.display = isUA ? '' : 'none';
+      els.revisionFields.style.display = els.revisionEnabledInput.checked ? '' : 'none';
+      updatePreview();
+    }
+
+    function updatePreview() {
+      const payload = currentPayload();
+      els.jsonPreview.textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function renderIndex() {
+      const data = state.index;
+      if (!data) return;
+      els.totalCount.textContent = data.task_count;
+      els.filteredCount.textContent = data.filtered_count;
+      els.todoCount.textContent = data.status_counts.todo || 0;
+      els.draftCount.textContent = data.status_counts.draft || 0;
+      els.doneCount.textContent = data.status_counts.done || 0;
+      els.pathInfo.textContent = `保存到 ${data.annotations_path}；JSONL ${data.annotations_jsonl_path}`;
+      const start = data.filtered_count ? (data.page - 1) * data.page_size + 1 : 0;
+      const end = Math.min(data.page * data.page_size, data.filtered_count || 0);
+      els.pageInfo.textContent = `第 ${data.page} / ${data.page_count} 页 · ${start}-${end} / ${data.filtered_count}`;
+      els.prevPageBtn.disabled = data.page <= 1;
+      els.nextPageBtn.disabled = data.page >= data.page_count;
+      els.pageJumpInput.value = String(data.page || 1);
+
+      const currentDataset = els.datasetFilter.value || state.dataset;
+      els.datasetFilter.innerHTML = '<option value="all">全部数据集</option>' + (data.datasets || [])
+        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join('');
+      els.datasetFilter.value = currentDataset || 'all';
+
+      if (!data.tasks.length) {
+        els.taskList.innerHTML = '<div class="helper">当前筛选没有任务。</div>';
+        return;
+      }
+      els.taskList.innerHTML = data.tasks.map((task) => {
+        const active = task.task_id === state.selectedTaskId ? ' active' : '';
+        const label = annotationLabel(task.annotation_types || []);
+        return `
+          <button class="task-card${active}" data-task-id="${escapeHtml(task.task_id)}">
+            <div class="meta">
+              <strong>${escapeHtml(task.task_id)}</strong>
+              <span class="pill ${escapeHtml(task.status)}">${escapeHtml(statusLabel(task.status))}</span>
+              ${task.has_task_revision ? '<span class="pill revised">已改写任务</span>' : ''}
+              ${label ? `<span class="pill ${task.annotation_types?.[0] === 'UA' ? 'ua' : ''}">${escapeHtml(label)}</span>` : ''}
+            </div>
+            <div class="meta" style="margin-top: 8px;">
+              <span class="pill">${escapeHtml(task.dataset || 'Dataset')}</span>
+              <span class="pill">${escapeHtml(task.domain || 'Domain')}</span>
+            </div>
+            <div class="helper" style="margin-top: 8px;">${escapeHtml(String(task.question || '').slice(0, 180))}</div>
+          </button>
+        `;
+      }).join('');
+      els.taskList.querySelectorAll('[data-task-id]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          await flushSave();
+          await loadTask(button.getAttribute('data-task-id'));
+        });
+      });
+      syncTaskNav();
+    }
+
+    async function loadIndex({ preserveSelection = true } = {}) {
+      const url = new URL('/api/index', window.location.origin);
+      url.searchParams.set('page', String(state.page));
+      url.searchParams.set('page_size', String(state.pageSize));
+      url.searchParams.set('status', state.status);
+      url.searchParams.set('query', state.query);
+      url.searchParams.set('dataset', state.dataset);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`index request failed: ${response.status}`);
+      state.index = await response.json();
+      renderIndex();
+      if (!preserveSelection || !state.selectedTaskId) {
+        const first = state.index.tasks[0];
+        if (first) await loadTask(first.task_id, { skipIndexRender: true });
+      }
+    }
+
+    function renderTask(payload) {
+      const task = payload.task || {};
+      const annotation = payload.annotation || {};
+      const revision = annotation.task_revision || {};
+      state.currentTask = payload;
+      state.selectedTaskId = task.task_id;
+      els.taskTitle.textContent = task.task_id || '未选择任务';
+      els.taskMeta.innerHTML = `
+        <span class="pill">${escapeHtml(task.dataset || 'Dataset')}</span>
+        <span class="pill">${escapeHtml(task.domain || 'Domain')}</span>
+        ${task.web ? `<a class="link" href="${escapeHtml(task.web)}" target="_blank" rel="noreferrer">${escapeHtml(task.web)}</a>` : ''}
+      `;
+      els.originalTaskBlock.textContent = [
+        `Task ID: ${task.task_id || ''}`,
+        `Dataset: ${task.dataset || ''}`,
+        `Domain: ${task.domain || ''}`,
+        `Web: ${task.web || ''}`,
+        `Source: ${task.source_file || task.source_file_name || ''}${task.line_index ? `:${task.line_index}` : ''}`,
+        '',
+        String(task.question || ''),
+      ].join('\n');
+
+      els.revisionEnabledInput.checked = Boolean(revision.enabled);
+      els.revisedQuestionInput.value = revision.question || '';
+      els.revisedWebInput.value = revision.web || '';
+      els.revisedDomainInput.value = revision.domain || '';
+      els.revisionReasonInput.value = revision.reason || '';
+
+      const types = Array.isArray(annotation.annotation_types) ? annotation.annotation_types : [];
+      const answerType = types.includes('UA')
+        ? 'UA'
+        : (types.find((item) => ['static_answer', 'target_urls', 'defer_framework'].includes(item)) || '');
+      els.answerTypeSelect.value = answerType;
+      els.pageStateToggle.checked = !types.includes('UA') && types.includes('operation_key_points');
+      els.answerFactsInput.value = linesText(annotation.answer_facts);
+      els.urlsInput.value = linesText(annotation.urls);
+      els.answerPointsInput.value = linesText(annotation.answer_points);
+      els.finalPageStatesInput.value = pageStatesText(annotation.page_states, 'final');
+      els.intermediatePageStatesInput.value = pageStatesText(annotation.page_states, 'intermediate');
+      els.uaReasonInput.value = annotation.reason || '';
+      els.notesInput.value = annotation.notes || '';
+      refreshFields();
+      state.lastSerialized = JSON.stringify(currentPayload());
+      setSaveState(annotation.updated_at ? `已保存 ${annotation.updated_at}` : '尚未保存', annotation.updated_at ? 'saved' : '');
+      renderIndex();
+    }
+
+    async function loadTask(taskId, { skipIndexRender = false } = {}) {
+      if (!taskId) return;
+      const url = new URL('/api/task', window.location.origin);
+      url.searchParams.set('id', taskId);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`task request failed: ${response.status}`);
+      const payload = await response.json();
+      renderTask(payload);
+      if (!skipIndexRender) renderIndex();
+    }
+
+    function scheduleSave() {
+      if (!state.selectedTaskId) return;
+      refreshFields();
+      setSaveState('正在编辑，等待自动保存…');
+      if (state.saveTimer) window.clearTimeout(state.saveTimer);
+      state.saveTimer = window.setTimeout(saveCurrentTask, 600);
+    }
+
+    async function saveCurrentTask() {
+      if (!state.selectedTaskId) return;
+      const payload = currentPayload();
+      const serialized = JSON.stringify(payload);
+      if (serialized === state.lastSerialized) return;
+      if (state.isSaving) {
+        state.pendingSave = true;
+        return;
+      }
+      try {
+        state.isSaving = true;
+        setSaveState('保存中…', 'saving');
+        const response = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: serialized,
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        state.lastSerialized = serialized;
+        const updated = result.annotation?.updated_at || '';
+        setSaveState(updated ? `已保存 ${updated}` : '已清空标注', 'saved');
+        await loadIndex({ preserveSelection: true });
+      } catch (error) {
+        console.error(error);
+        setSaveState(`保存失败: ${error.message}`, 'error');
+      } finally {
+        state.isSaving = false;
+        if (state.pendingSave) {
+          state.pendingSave = false;
+          window.setTimeout(saveCurrentTask, 0);
+        }
+      }
+    }
+
+    async function flushSave() {
+      if (state.saveTimer) {
+        window.clearTimeout(state.saveTimer);
+        state.saveTimer = null;
+      }
+      await saveCurrentTask();
+    }
+
+    function syncTaskNav() {
+      const tasks = state.index?.tasks || [];
+      const index = tasks.findIndex((item) => item.task_id === state.selectedTaskId);
+      els.prevTaskBtn.disabled = index <= 0;
+      els.nextTaskBtn.disabled = index < 0 || index >= tasks.length - 1;
+    }
+
+    function bindEvents() {
+      let queryTimer = null;
+      els.queryInput.addEventListener('input', () => {
+        if (queryTimer) window.clearTimeout(queryTimer);
+        queryTimer = window.setTimeout(async () => {
+          try {
+            await flushSave();
+            state.query = els.queryInput.value.trim();
+            state.page = 1;
+            await loadIndex({ preserveSelection: false });
+          } catch (error) {
+            setSaveState(`请求失败: ${error.message}`, 'error');
+          }
+        }, 250);
+      });
+      els.datasetFilter.addEventListener('change', async () => {
+        await flushSave();
+        state.dataset = els.datasetFilter.value;
+        state.page = 1;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.statusFilter.addEventListener('change', async () => {
+        await flushSave();
+        state.status = els.statusFilter.value;
+        state.page = 1;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.pageSizeSelect.addEventListener('change', async () => {
+        await flushSave();
+        state.pageSize = Number(els.pageSizeSelect.value) || 20;
+        state.page = 1;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.prevPageBtn.addEventListener('click', async () => {
+        if (state.page <= 1) return;
+        await flushSave();
+        state.page -= 1;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.nextPageBtn.addEventListener('click', async () => {
+        const maxPage = state.index?.page_count || 1;
+        if (state.page >= maxPage) return;
+        await flushSave();
+        state.page += 1;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.pageJumpBtn.addEventListener('click', async () => {
+        const maxPage = state.index?.page_count || 1;
+        const target = Math.max(1, Math.min(maxPage, Math.floor(Number(els.pageJumpInput.value) || 1)));
+        await flushSave();
+        state.page = target;
+        await loadIndex({ preserveSelection: false });
+      });
+      els.jumpTaskBtn.addEventListener('click', async () => {
+        const taskId = els.jumpTaskInput.value.trim();
+        if (!taskId) return;
+        try {
+          await flushSave();
+          await loadTask(taskId);
+          setSaveState('已跳转到指定 Task ID', 'saved');
+        } catch (error) {
+          setSaveState(`跳转失败: ${error.message}`, 'error');
+        }
+      });
+      els.jumpTaskInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') els.jumpTaskBtn.click();
+      });
+      els.prevTaskBtn.addEventListener('click', async () => {
+        const tasks = state.index?.tasks || [];
+        const index = tasks.findIndex((item) => item.task_id === state.selectedTaskId);
+        if (index > 0) {
+          await flushSave();
+          await loadTask(tasks[index - 1].task_id, { skipIndexRender: true });
+        }
+      });
+      els.nextTaskBtn.addEventListener('click', async () => {
+        const tasks = state.index?.tasks || [];
+        const index = tasks.findIndex((item) => item.task_id === state.selectedTaskId);
+        if (index >= 0 && index < tasks.length - 1) {
+          await flushSave();
+          await loadTask(tasks[index + 1].task_id, { skipIndexRender: true });
+        }
+      });
+      [
+        els.revisionEnabledInput,
+        els.revisedQuestionInput,
+        els.revisedWebInput,
+        els.revisedDomainInput,
+        els.revisionReasonInput,
+        els.answerTypeSelect,
+        els.pageStateToggle,
+        els.answerFactsInput,
+        els.urlsInput,
+        els.answerPointsInput,
+        els.finalPageStatesInput,
+        els.intermediatePageStatesInput,
+        els.uaReasonInput,
+        els.notesInput,
+      ].forEach((element) => {
+        element.addEventListener('input', scheduleSave);
+        element.addEventListener('change', scheduleSave);
+      });
+    }
+
+    async function bootstrap() {
+      bindEvents();
+      try {
+        await loadIndex({ preserveSelection: false });
+      } catch (error) {
+        console.error(error);
+        setSaveState(`初始化失败: ${error.message}`, 'error');
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
