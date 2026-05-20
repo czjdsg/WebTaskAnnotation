@@ -446,6 +446,9 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/docs/ANNOTATION_INSTRUCTIONS.md":
                 self._send_file(PACKAGE_ROOT / "docs" / "ANNOTATION_INSTRUCTIONS.md", "text/markdown; charset=utf-8")
                 return
+            if route == "/docs/ANNOTATION_QUICK_GUIDE.md":
+                self._send_file(PACKAGE_ROOT / "docs" / "ANNOTATION_QUICK_GUIDE.md", "text/markdown; charset=utf-8")
+                return
             if REPOSITORY is None:
                 self.send_error(HTTPStatus.SERVICE_UNAVAILABLE, "repository not initialized")
                 return

@@ -33,7 +33,8 @@ http://<server-ip>:8782
 - 任务文件：`tasks/tasks.jsonl`
 - 标注输出：`annotations/annotations.json`
 - JSONL 输出：`annotations/annotations.jsonl`
-- 标注说明：`docs/ANNOTATION_INSTRUCTIONS.md`
+- 标注说明（完整版）：`docs/ANNOTATION_INSTRUCTIONS.md`
+- 标注速查（外包版）：`docs/ANNOTATION_QUICK_GUIDE.md`
 
 ## 功能
 
